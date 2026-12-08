@@ -1,73 +1,65 @@
-
 const { addonBuilder, serveHTTP } = require('stremio-addon-sdk');
 const axios = require('axios');
 
-// Cấu hình API chính thức của NguonC
 const NGUONC_API = "https://phim.nguonc.com/api";
-const HEADERS = { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)" };
+const HEADERS = { 
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+    "Referer": "https://phim.nguonc.com/" 
+};
 
-// 1. Khai báo Manifest cho Stremio
 const builder = new addonBuilder({
     id: 'org.nguonc.stremio',
-    version: '1.0.0',
+    version: '1.0.1', // Tăng version lên
     name: 'NguonC Provider',
     description: 'Xem phim trực tiếp từ API NguonC',
-    resources: ['stream'], // Addon chỉ cung cấp link stream
+    resources: ['stream'],
     types: ['movie', 'series'],
-    idPrefixes: ['nguonc:'], // SwitchStream sẽ gọi addon này nếu ID có tiền tố này
+    idPrefixes: ['nguonc:'], 
     catalogs: []
 });
 
-// 2. Xử lý yêu cầu lấy link Stream
 builder.defineStreamHandler(async (args) => {
-    // args.id sẽ có dạng "nguonc:<slug_phim>" do SwitchStream truyền sang
+    // Lấy slug phim từ ID (VD: nguonc:hoa-thien-cot -> hoa-thien-cot)
     const slug = args.id.replace('nguonc:', '');
     console.log(`[NguonC] Đang lấy stream cho slug: ${slug}`);
 
     try {
-        // Gọi API lấy chi tiết phim (bao gồm danh sách tập và link)
         const response = await axios.get(`${NGUONC_API}/film/${slug}`, { headers: HEADERS });
         const movie = response.data.movie;
         
         let streams = [];
 
-        // Trích xuất link từ episodes
+        // API NguonC chia tập theo Server, ví dụ: movie.episodes[0].items[0].m3u8
         if (movie && movie.episodes && movie.episodes.length > 0) {
-            // Lấy tập đầu tiên (hoặc tập mới nhất) làm mặc định
-            const firstEp = movie.episodes[0];
-            
-            // Ưu tiên link HLS (.m3u8) hoặc MP4
-            if (firstEp.m3u8) {
-                streams.push({
-                    title: `Xem ${firstEp.name} (HLS)`,
-                    url: firstEp.m3u8
-                });
-            }
-            if (firstEp.embed) {
-                streams.push({
-                    title: `Xem ${firstEp.name} (Embed)`,
-                    externalUrl: firstEp.embed // Dùng externalUrl nếu là link iframe
-                });
-            }
-        }
-
-        // Nếu API trả về link stream trực tiếp ở cấp phim
-        if (streams.length === 0 && movie && movie.stream_url) {
-            streams.push({
-                title: `Xem phim (Trực tiếp)`,
-                url: movie.stream_url
+            // Lặp qua tất cả các server (Vietsub, Thuyết minh...)
+            movie.episodes.forEach(server => {
+                if (server.items && server.items.length > 0) {
+                    server.items.forEach(ep => {
+                        // SwitchStream cần link m3u8 trực tiếp để phát
+                        if (ep.m3u8) {
+                            streams.push({
+                                title: `${server.server_name} - ${ep.name}`,
+                                url: ep.m3u8
+                            });
+                        }
+                    });
+                }
             });
         }
 
+        // Giới hạn chỉ trả về 10 link đầu tiên để app không bị lag nếu phim quá nhiều tập
+        if (streams.length > 10) {
+            streams = streams.slice(0, 10);
+        }
+
+        console.log(`[NguonC] Tìm thấy ${streams.length} link stream.`);
         return { streams };
 
     } catch (error) {
         console.error(`[NguonC] Lỗi khi lấy stream:`, error.message);
-        // Trả về mảng rỗng nếu có lỗi để SwitchStream không bị treo
         return { streams: [] };
     }
 });
 
-// 3. Khởi động Server Addon
-serveHTTP(builder.getInterface(), { port: 7000 });
-console.log('✅ Addon NguonC đang chạy tại: http://127.0.0.1:7000/manifest.json');
+serveHTTP(builder.getInterface(), { port: 10000 }); // Render sẽ tự gán port
+console.log('✅ Addon NguonC đang chạy!');
