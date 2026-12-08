@@ -1,16 +1,16 @@
 const { addonBuilder, serveHTTP } = require('stremio-addon-sdk');
 const axios = require('axios');
+const cloudscraper = require('cloudscraper');
 
 const NGUONC_API = "https://phim.nguonc.com/api";
 const HEADERS = { 
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-    "Referer": "https://phim.nguonc.com/",
-    "Origin": "https://phim.nguonc.com"
+    "Referer": "https://phim.nguonc.com/"
 };
 
 const builder = new addonBuilder({
     id: 'org.nguonc.stremio',
-    version: '1.0.3',
+    version: '1.0.4',
     name: 'NguonC Provider',
     description: 'Xem phim trực tiếp từ API NguonC',
     resources: ['stream'],
@@ -32,6 +32,7 @@ builder.defineStreamHandler(async (args) => {
         if (movie && movie.episodes && movie.episodes.length > 0) {
             const firstServer = movie.episodes[0];
             if (firstServer.items && firstServer.items.length > 0) {
+                // Chỉ test tập đầu tiên để tránh quá tải
                 const firstEp = firstServer.items[0];
                 
                 if (firstEp.embed) {
@@ -44,10 +45,8 @@ builder.defineStreamHandler(async (args) => {
                             url: m3u8Url
                         });
                     } else {
-                        console.log(`[KẾT QUẢ] Không tìm thấy link m3u8 trong trang embed.`);
+                        console.log(`[KẾT QUẢ] Không tìm thấy link m3u8.`);
                     }
-                } else {
-                    console.log(`[LỖI] Tập phim không có trường 'embed'.`);
                 }
             }
         }
@@ -61,18 +60,19 @@ builder.defineStreamHandler(async (args) => {
     }
 });
 
-    async function extractM3u8FromEmbed(embedUrl) {
+async function extractM3u8FromEmbed(embedUrl) {
     try {
-        // Sử dụng proxy AllOrigins để vượt qua lỗi 403 (Cloudflare)
-        const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(embedUrl)}`;
+        console.log(`[Cloudscraper] Đang tải: ${embedUrl}`);
         
-        console.log(`[Đang tải qua proxy] ${proxyUrl}`);
-        
-        const res = await axios.get(proxyUrl, { 
-            timeout: 15000 // Tăng thời gian chờ lên 15 giây vì đi qua proxy sẽ chậm hơn
+        // Dùng cloudscraper để vượt Cloudflare
+        const html = await cloudscraper.get(embedUrl, {
+            headers: {
+                ...HEADERS,
+                "Referer": "https://phim.nguonc.com/"
+            },
+            timeout: 15000
         });
-        
-        const html = res.data;
+
         console.log(`[Đã tải embed] Độ dài HTML: ${html.length} ký tự`);
 
         // Tìm link m3u8 bằng nhiều mẫu regex
@@ -81,8 +81,6 @@ builder.defineStreamHandler(async (args) => {
             /file\s*:\s*["']([^"']+\.m3u8[^"']*)["']/,
             /source\s*:\s*["']([^"']+\.m3u8[^"']*)["']/
         ];
-        
-        // ... (các dòng code bên dưới giữ nguyên) ...
 
         for (const pattern of patterns) {
             const match = html.match(pattern);
@@ -97,13 +95,12 @@ builder.defineStreamHandler(async (args) => {
         return null;
 
     } catch (error) {
-        console.error(`[LỖI EMBED] Không thể tải ${embedUrl}: ${error.message}`);
-        if (error.response) {
-            console.error(`[LỖI EMBED] Status: ${error.response.status}`);
-        }
+        console.error(`[LỖI CLOUDSCRAPER] Không thể tải ${embedUrl}: ${error.message}`);
         return null;
     }
 }
 
-serveHTTP(builder.getInterface(), { port: 10000 });
-console.log('✅ Addon NguonC đang chạy!');
+// Render sẽ tự động cấp PORT, nếu chạy local thì dùng 10000
+const port = process.env.PORT || 10000;
+serveHTTP(builder.getInterface(), { port: port });
+console.log(`✅ Addon NguonC đang chạy trên port ${port}!`);
