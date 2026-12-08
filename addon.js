@@ -61,15 +61,15 @@ builder.defineStreamHandler(async (args) => {
     }
 });
 
-async function extractM3u8FromEmbed(embedUrl) {
+    async function extractM3u8FromEmbed(embedUrl) {
     try {
-        console.log(`[Đang tải embed] ${embedUrl}`);
-        const res = await axios.get(embedUrl, { 
-            headers: { 
-                ...HEADERS,
-                "Referer": "https://phim.nguonc.com/"
-            },
-            timeout: 10000 // 10 giây
+        // Sử dụng proxy AllOrigins để vượt qua lỗi 403 (Cloudflare)
+        const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(embedUrl)}`;
+        
+        console.log(`[Đang tải qua proxy] ${proxyUrl}`);
+        
+        const res = await axios.get(proxyUrl, { 
+            timeout: 15000 // Tăng thời gian chờ lên 15 giây vì đi qua proxy sẽ chậm hơn
         });
         
         const html = res.data;
@@ -81,6 +81,8 @@ async function extractM3u8FromEmbed(embedUrl) {
             /file\s*:\s*["']([^"']+\.m3u8[^"']*)["']/,
             /source\s*:\s*["']([^"']+\.m3u8[^"']*)["']/
         ];
+        
+        // ... (các dòng code bên dưới giữ nguyên) ...
 
         for (const pattern of patterns) {
             const match = html.match(pattern);
