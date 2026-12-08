@@ -3,13 +3,14 @@ const axios = require('axios');
 
 const NGUONC_API = "https://phim.nguonc.com/api";
 const HEADERS = { 
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
-    "Referer": "https://phim.nguonc.com/" 
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+    "Referer": "https://phim.nguonc.com/",
+    "Origin": "https://phim.nguonc.com"
 };
 
 const builder = new addonBuilder({
     id: 'org.nguonc.stremio',
-    version: '1.0.2', // Tăng version
+    version: '1.0.3',
     name: 'NguonC Provider',
     description: 'Xem phim trực tiếp từ API NguonC',
     resources: ['stream'],
@@ -20,7 +21,7 @@ const builder = new addonBuilder({
 
 builder.defineStreamHandler(async (args) => {
     const slug = args.id.replace('nguonc:', '');
-    console.log(`[NguonC] Đang lấy stream cho slug: ${slug}`);
+    console.log(`\n--- [YÊU CẦU MỚI] Slug: ${slug} ---`);
 
     try {
         const response = await axios.get(`${NGUONC_API}/film/${slug}`, { headers: HEADERS });
@@ -29,67 +30,75 @@ builder.defineStreamHandler(async (args) => {
         let streams = [];
 
         if (movie && movie.episodes && movie.episodes.length > 0) {
-            // Lấy server đầu tiên (thường là Vietsub #1)
             const firstServer = movie.episodes[0];
             if (firstServer.items && firstServer.items.length > 0) {
-                // Giới hạn chỉ xử lý 3 tập đầu tiên để tránh quá tải
-                const episodesToProcess = firstServer.items.slice(0, 3);
+                const firstEp = firstServer.items[0];
                 
-                for (const ep of episodesToProcess) {
-                    if (ep.embed) {
-                        // Gọi vào trang embed để tìm link m3u8 ẩn bên trong
-                        const m3u8Url = await extractM3u8FromEmbed(ep.embed);
-                        if (m3u8Url) {
-                            streams.push({
-                                title: `${firstServer.server_name} - Tập ${ep.name}`,
-                                url: m3u8Url
-                            });
-                        }
+                if (firstEp.embed) {
+                    console.log(`[Embed URL] ${firstEp.embed}`);
+                    const m3u8Url = await extractM3u8FromEmbed(firstEp.embed);
+                    
+                    if (m3u8Url) {
+                        streams.push({
+                            title: `${firstServer.server_name} - Tập ${firstEp.name}`,
+                            url: m3u8Url
+                        });
+                    } else {
+                        console.log(`[KẾT QUẢ] Không tìm thấy link m3u8 trong trang embed.`);
                     }
+                } else {
+                    console.log(`[LỖI] Tập phim không có trường 'embed'.`);
                 }
             }
         }
 
-        console.log(`[NguonC] Tìm thấy ${streams.length} link stream.`);
+        console.log(`[TỔNG KẾT] Trả về ${streams.length} link stream.`);
         return { streams };
 
     } catch (error) {
-        console.error(`[NguonC] Lỗi khi lấy stream:`, error.message);
+        console.error(`[LỖI API] ${error.message}`);
         return { streams: [] };
     }
 });
 
-// Hàm phụ để mở iframe và trích xuất link m3u8
 async function extractM3u8FromEmbed(embedUrl) {
     try {
+        console.log(`[Đang tải embed] ${embedUrl}`);
         const res = await axios.get(embedUrl, { 
             headers: { 
-                ...HEADERS, 
-                "Referer": "https://phim.nguonc.com/",
-                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
-            } 
+                ...HEADERS,
+                "Referer": "https://phim.nguonc.com/"
+            },
+            timeout: 10000 // 10 giây
         });
         
         const html = res.data;
-        
-        // Tìm link m3u8 bằng regex
-        const m3u8Regex = /(https?:\/\/[^"'\s]+\.m3u8[^"'\s]*)/;
-        const match = html.match(m3u8Regex);
-        
-        if (match) {
-            return match[1];
-        }
-        
-        // Nếu không tìm thấy, thử tìm trong các thuộc tính data-* hoặc script
-        const dataRegex = /(https?:\/\/[^"'\s]+\.m3u8[^"'\s]*)/g;
-        const allMatches = html.match(dataRegex);
-        if (allMatches && allMatches.length > 0) {
-            return allMatches[0];
+        console.log(`[Đã tải embed] Độ dài HTML: ${html.length} ký tự`);
+
+        // Tìm link m3u8 bằng nhiều mẫu regex
+        const patterns = [
+            /(https?:\/\/[^"'\s]+\.m3u8[^"'\s]*)/,
+            /file\s*:\s*["']([^"']+\.m3u8[^"']*)["']/,
+            /source\s*:\s*["']([^"']+\.m3u8[^"']*)["']/
+        ];
+
+        for (const pattern of patterns) {
+            const match = html.match(pattern);
+            if (match && match[1]) {
+                console.log(`[THÀNH CÔNG] Tìm thấy link m3u8: ${match[1]}`);
+                return match[1];
+            }
         }
 
+        console.log(`[THẤT BẠI] Không khớp mẫu regex nào. 500 ký tự đầu của HTML:`);
+        console.log(html.substring(0, 500));
         return null;
+
     } catch (error) {
-        console.error(`[Extract] Lỗi khi mở embed ${embedUrl}:`, error.message);
+        console.error(`[LỖI EMBED] Không thể tải ${embedUrl}: ${error.message}`);
+        if (error.response) {
+            console.error(`[LỖI EMBED] Status: ${error.response.status}`);
+        }
         return null;
     }
 }
