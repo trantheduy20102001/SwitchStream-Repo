@@ -9,7 +9,7 @@ const HEADERS = {
 
 const builder = new addonBuilder({
     id: 'org.nguonc.stremio',
-    version: '1.0.1', // Tăng version lên
+    version: '1.0.2', // Tăng version
     name: 'NguonC Provider',
     description: 'Xem phim trực tiếp từ API NguonC',
     resources: ['stream'],
@@ -19,7 +19,6 @@ const builder = new addonBuilder({
 });
 
 builder.defineStreamHandler(async (args) => {
-    // Lấy slug phim từ ID (VD: nguonc:hoa-thien-cot -> hoa-thien-cot)
     const slug = args.id.replace('nguonc:', '');
     console.log(`[NguonC] Đang lấy stream cho slug: ${slug}`);
 
@@ -29,27 +28,26 @@ builder.defineStreamHandler(async (args) => {
         
         let streams = [];
 
-        // API NguonC chia tập theo Server, ví dụ: movie.episodes[0].items[0].m3u8
         if (movie && movie.episodes && movie.episodes.length > 0) {
-            // Lặp qua tất cả các server (Vietsub, Thuyết minh...)
-            movie.episodes.forEach(server => {
-                if (server.items && server.items.length > 0) {
-                    server.items.forEach(ep => {
-                        // SwitchStream cần link m3u8 trực tiếp để phát
-                        if (ep.m3u8) {
+            // Lấy server đầu tiên (thường là Vietsub #1)
+            const firstServer = movie.episodes[0];
+            if (firstServer.items && firstServer.items.length > 0) {
+                // Giới hạn chỉ xử lý 3 tập đầu tiên để tránh quá tải
+                const episodesToProcess = firstServer.items.slice(0, 3);
+                
+                for (const ep of episodesToProcess) {
+                    if (ep.embed) {
+                        // Gọi vào trang embed để tìm link m3u8 ẩn bên trong
+                        const m3u8Url = await extractM3u8FromEmbed(ep.embed);
+                        if (m3u8Url) {
                             streams.push({
-                                title: `${server.server_name} - ${ep.name}`,
-                                url: ep.m3u8
+                                title: `${firstServer.server_name} - Tập ${ep.name}`,
+                                url: m3u8Url
                             });
                         }
-                    });
+                    }
                 }
-            });
-        }
-
-        // Giới hạn chỉ trả về 10 link đầu tiên để app không bị lag nếu phim quá nhiều tập
-        if (streams.length > 10) {
-            streams = streams.slice(0, 10);
+            }
         }
 
         console.log(`[NguonC] Tìm thấy ${streams.length} link stream.`);
@@ -61,5 +59,40 @@ builder.defineStreamHandler(async (args) => {
     }
 });
 
-serveHTTP(builder.getInterface(), { port: 10000 }); // Render sẽ tự gán port
+// Hàm phụ để mở iframe và trích xuất link m3u8
+async function extractM3u8FromEmbed(embedUrl) {
+    try {
+        const res = await axios.get(embedUrl, { 
+            headers: { 
+                ...HEADERS, 
+                "Referer": "https://phim.nguonc.com/",
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
+            } 
+        });
+        
+        const html = res.data;
+        
+        // Tìm link m3u8 bằng regex
+        const m3u8Regex = /(https?:\/\/[^"'\s]+\.m3u8[^"'\s]*)/;
+        const match = html.match(m3u8Regex);
+        
+        if (match) {
+            return match[1];
+        }
+        
+        // Nếu không tìm thấy, thử tìm trong các thuộc tính data-* hoặc script
+        const dataRegex = /(https?:\/\/[^"'\s]+\.m3u8[^"'\s]*)/g;
+        const allMatches = html.match(dataRegex);
+        if (allMatches && allMatches.length > 0) {
+            return allMatches[0];
+        }
+
+        return null;
+    } catch (error) {
+        console.error(`[Extract] Lỗi khi mở embed ${embedUrl}:`, error.message);
+        return null;
+    }
+}
+
+serveHTTP(builder.getInterface(), { port: 10000 });
 console.log('✅ Addon NguonC đang chạy!');
