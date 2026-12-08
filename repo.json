@@ -1,9 +1,9 @@
-
 {
   "name": "Kho phim của tôi",
   "sources": [
-    { "name": "NguonC", "base_url": "https://phim.nguonc.com/api" },
-    { "name": "KKphim", "base_url": "https://phimapi.com" },
-    { "name": "Vsmov", "base_url": "https://vsmov.com/api" }
+    { 
+      "name": "NguonC", 
+      "base_url": "https://nguonc-addon.onrender.com/manifest.json" 
+    }
   ]
 }
