@@ -8,7 +8,6 @@
   "sources": [
     { "name": "NguonC", "base_url": "https://phim.nguonc.com/api" },
     { "name": "KKPhim", "base_url": "https://phimapi.com" },
-    { "name": "Vsmov",  "base_url": "https://vsmov.com/api" },
-    { "name": "OPhim",  "base_url": "https://ophim1.com" }
+    { "name": "Vsmov",  "base_url": "https://vsmov.com/api" }
   ]
 }
