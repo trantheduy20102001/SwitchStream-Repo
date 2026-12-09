@@ -10,6 +10,7 @@
     { "name": "Vsmov",   "base_url": "https://vsmov.com/api" },
     { "name": "HHTQ",    "base_url": "https://hhhtq.team" },
     { "name": "YanHH3D", "base_url": "https://yanhh3d.net" },
-    { "name": "TV Trực Tiếp", "base_url": "iptv:https://iptv-org.github.io/iptv/countries/vn.m3u" }
+    { "name": "TV Trực Tiếp", "base_url": "iptv:https://iptv-org.github.io/iptv/countries/vn.m3u" },
+    { "name": "TuTienTV", "base_url": "https://api.tutien.com.vn" }
   ]
 }
