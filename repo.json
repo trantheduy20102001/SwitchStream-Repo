@@ -13,6 +13,7 @@
     { "name": "TV Trực Tiếp", "base_url": "iptv:https://iptv-org.github.io/iptv/countries/vn.m3u" },
     { "name": "TuTienTV", "base_url": "https://api.tutien.com.vn" },
     { "name": "PhimBom", "base_url": "https://phimbomchill.com" },
-    { "name": "AnimeHay", "base_url": "https://animehay17.site" }
+    { "name": "AnimeHay", "base_url": "https://animehay17.site" },
+    { "name": "SieuTamPhim", "base_url": "https://www.sieutamphim.cloud" }
   ]
 }
