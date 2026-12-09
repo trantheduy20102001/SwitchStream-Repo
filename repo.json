@@ -11,6 +11,8 @@
     { "name": "HHTQ",    "base_url": "https://hhhtq.team" },
     { "name": "YanHH3D", "base_url": "https://yanhh3d.net" },
     { "name": "TV Trực Tiếp", "base_url": "iptv:https://iptv-org.github.io/iptv/countries/vn.m3u" },
-    { "name": "TuTienTV", "base_url": "https://api.tutien.com.vn" }
+    { "name": "TuTienTV", "base_url": "https://api.tutien.com.vn" },
+    { "name": "PhimBom", "base_url": "https://phimbomchill.com" },
+    { "name": "AnimeHay", "base_url": "https://animehay17.site" }
   ]
 }
