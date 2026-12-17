@@ -1,0 +1,13 @@
+{
+  "name": "Kho phim của tôi",
+  "description": "Dùng được cho cả CloudStream (Android) và SwitchStream (Switch)",
+  "manifestVersion": 1,
+  "pluginLists": [
+    "https://raw.githubusercontent.com/TEN_BAN/TEN_REPO/builds/plugins.json"
+  ],
+  "sources": [
+    { "name": "NguonC", "base_url": "https://phim.nguonc.com/api" },
+    { "name": "KKPhim", "base_url": "https://phimapi.com" },
+    { "name": "Vsmov",  "base_url": "https://vsmov.com/api" }
+  ]
+}
