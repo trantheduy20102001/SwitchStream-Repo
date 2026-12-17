@@ -1,0 +1,15 @@
+Thư mục này cần 1 file font .ttf có đủ dấu tiếng Việt, đặt tên là:
+
+    app.ttf
+
+Gợi ý font miễn phí, hỗ trợ tốt tiếng Việt:
+- Noto Sans (https://fonts.google.com/noto/specimen/Noto+Sans)
+- Roboto (bản có mở rộng Vietnamese)
+- Inter
+
+Sau khi tải về, đổi tên file .ttf thành "app.ttf" và bỏ vào thư mục
+romfs/fonts/ (cùng cấp với file .txt này), rồi xoá file .txt hướng dẫn
+này đi (không bắt buộc, chỉ để gọn).
+
+Nếu quên bước này, chương trình sẽ không mở được font (TTF_OpenFont trả
+về NULL) và có thể crash khi vẽ chữ — nhớ làm bước này trước khi build.
